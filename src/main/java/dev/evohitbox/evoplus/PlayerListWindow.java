@@ -1,9 +1,9 @@
 package dev.evohitbox.evoplus;
 
 import dev.evohitbox.Config;
+import dev.evohitbox.render.Highlight;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.Vec3;
 import ru.dargen.evoplus.api.EvoPlusApi;
 import ru.dargen.evoplus.api.data.Notification;
 import ru.dargen.evoplus.api.ui.ButtonStyle;
@@ -105,18 +105,7 @@ final class PlayerListWindow {
     void toggleLookedAt() {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || client.player == null) return;
-        Vec3 from = client.player.getEyePosition();
-        Vec3 to = from.add(client.player.getViewVector(1f).scale(48));
-        Player target = null;
-        double best = Double.MAX_VALUE;
-        for (Player player : client.level.players()) {
-            if (player == client.player || player.isInvisible()) continue;
-            Vec3 hit = player.getBoundingBox().clip(from, to).orElse(null);
-            if (hit != null && from.distanceToSqr(hit) < best) {
-                best = from.distanceToSqr(hit);
-                target = player;
-            }
-        }
+        Player target = Highlight.aimedPlayer(48);
         if (target == null) {
             notify("Под прицелом нет игрока");
             return;

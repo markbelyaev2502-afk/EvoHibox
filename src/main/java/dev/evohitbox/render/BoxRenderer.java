@@ -1,6 +1,7 @@
 package dev.evohitbox.render;
 
 import dev.evohitbox.Config;
+import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -16,29 +17,39 @@ public final class BoxRenderer {
 
     private BoxRenderer() {}
 
-    public static void draw(AABB source, Config config, Config.Entry entry) {
+    public static void draw(AABB source, Highlight.Look look) {
+        Config config = Config.get();
+        Config.Style style = look.style();
         // Чуть больше ванильного, чтобы линии не мерцали друг в друге.
         AABB box = source.inflate(0.003);
-        float width = (float) config.width;
-        if (config.neon) {
-            double glow = config.glow;
-            pass(box, config, entry, width * 3.5f, 0.14 * glow, 0);
-            pass(box, config, entry, width * 2.0f, 0.34 * glow, 0);
-            pass(box, config, entry, width, 1.0, 0.35);
+
+        boolean fill = look.hovered() ? config.hoverFill : style.fill;
+        if (fill) {
+            int base = look.hovered() ? config.hoverColor : Colors.at(style, look.entry(), 0);
+            int opacity = look.hovered() ? config.hoverFillOpacity : style.fillOpacity;
+            Gizmos.cuboid(source, GizmoStyle.fill(Colors.alpha(base, opacity / 100.0)));
+        }
+
+        float width = (float) style.width;
+        if (style.neon) {
+            pass(box, look, width * 3.5f, 0.14 * style.glow, 0);
+            pass(box, look, width * 2.0f, 0.34 * style.glow, 0);
+            pass(box, look, width, 1.0, 0.35);
         } else {
-            pass(box, config, entry, width, 1.0, 0);
+            pass(box, look, width, 1.0, 0);
         }
     }
 
-    private static void pass(AABB box, Config config, Config.Entry entry,
-                             float width, double opacity, double whiten) {
+    private static void pass(AABB box, Highlight.Look look, float width, double opacity, double whiten) {
         for (int[] edge : EDGES) {
             Vec3 from = corner(box, edge[0]);
             Vec3 to = corner(box, edge[1]);
             Vec3 previous = from;
             for (int i = 1; i <= SEGMENTS; i++) {
                 Vec3 next = from.lerp(to, (double) i / SEGMENTS);
-                int color = Colors.at(config, entry, position(box, previous.lerp(next, 0.5)));
+                int color = look.hovered()
+                        ? Config.get().hoverColor
+                        : Colors.at(look.style(), look.entry(), position(box, previous.lerp(next, 0.5)));
                 if (whiten > 0) color = Colors.mix(color, color & 0xFF000000 | 0xFFFFFF, whiten);
                 Gizmos.line(previous, next, Colors.alpha(color, opacity), width);
                 previous = next;

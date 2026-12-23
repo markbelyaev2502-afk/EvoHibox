@@ -2,7 +2,6 @@ package dev.evohitbox.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import dev.evohitbox.Config;
 import dev.evohitbox.render.BoxRenderer;
 import dev.evohitbox.render.Highlight;
 import net.minecraft.client.renderer.debug.EntityHitboxDebugRenderer;
@@ -22,8 +21,8 @@ public class HitboxRendererMixin {
     @Inject(method = "showHitboxes(Lnet/minecraft/world/entity/Entity;FZ)V", at = @At("TAIL"))
     private void evohitbox$draw(Entity entity, float partialTick, boolean serverEntity, CallbackInfo ci) {
         if (serverEntity) return;
-        Config.Entry entry = Highlight.entryFor(entity);
-        if (entry != null) BoxRenderer.draw(Highlight.renderBox(entity, partialTick), Config.get(), entry);
+        Highlight.Look look = Highlight.lookFor(entity);
+        if (look != null) BoxRenderer.draw(Highlight.renderBox(entity, partialTick), look);
     }
 
     /** Прячет белую коробку под нашей. Линии глаз и взгляда остаются. */
@@ -34,7 +33,7 @@ public class HitboxRendererMixin {
             require = 0)
     private GizmoProperties evohitbox$hideVanilla(AABB box, GizmoStyle style, Operation<GizmoProperties> original,
                                                   Entity entity, float partialTick, boolean serverEntity) {
-        if (!serverEntity && Highlight.entryFor(entity) != null
+        if (!serverEntity && Highlight.lookFor(entity) != null
                 && box.equals(Highlight.renderBox(entity, partialTick))) {
             return original.call(box, GizmoStyle.stroke(0));
         }

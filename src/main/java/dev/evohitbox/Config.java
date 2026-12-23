@@ -2,6 +2,8 @@ package dev.evohitbox;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -23,19 +25,41 @@ public final class Config {
         public int color = 0xFF00E5FF;
     }
 
+    /** Оформление одной группы игроков. */
+    public static final class Style {
+        public Mode mode = Mode.STATIC;
+        public int color1 = 0xFF00E5FF;
+        public int color2 = 0xFFB000FF;
+        public int color3 = 0xFFFF2D95;
+        public boolean useThirdColor = true;
+        public double speed = 0.35;
+        public double width = 4.0;
+        public boolean neon = false;
+        public double glow = 1.0;
+        public boolean fill = false;
+        /** Непрозрачность заливки, проценты. */
+        public int fillOpacity = 25;
+    }
+
     public boolean enabled = true;
     public boolean highlightSelf = true;
-    public boolean highlightAll = false;
-    public Mode mode = Mode.STATIC;
-    public int color1 = 0xFF00E5FF;
-    public int color2 = 0xFFB000FF;
-    public int color3 = 0xFFFF2D95;
-    public boolean useThirdColor = true;
-    public double speed = 0.35;
-    public double width = 4.0;
-    public boolean neon = false;
-    public double glow = 1.0;
+    public Style friends = new Style();
+    /** Обычные игроки: выключено значит ванильный хитбокс. */
+    public boolean changeOthers = false;
+    public Style others = defaultOthers();
+    public boolean hover = true;
+    public int hoverColor = 0xFFFF3B3B;
+    public boolean hoverFill = true;
+    public int hoverFillOpacity = 30;
+    public int hoverDistance = 16;
     public Map<String, Entry> players = new LinkedHashMap<>();
+
+    private static Style defaultOthers() {
+        Style style = new Style();
+        style.color1 = 0xFFFFFFFF;
+        style.width = 2.5;
+        return style;
+    }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static Config instance;
@@ -53,10 +77,21 @@ public final class Config {
         Path path = file();
         if (!Files.exists(path)) return new Config();
         try {
-            Config config = GSON.fromJson(Files.readString(path), Config.class);
-            if (config == null) return new Config();
+            JsonObject json = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+            Config config = GSON.fromJson(json, Config.class);
+            // Настройки версии 1.0 лежали в корне файла: переносим их в стиль вайт-листа.
+            if (!json.has("friends")) {
+                config.friends = GSON.fromJson(json, Style.class);
+                if (json.has("highlightAll") && json.get("highlightAll").getAsBoolean()) {
+                    config.changeOthers = true;
+                    config.others = GSON.fromJson(json, Style.class);
+                }
+            }
             if (config.players == null) config.players = new LinkedHashMap<>();
-            if (config.mode == null) config.mode = Mode.STATIC;
+            if (config.friends == null) config.friends = new Style();
+            if (config.others == null) config.others = defaultOthers();
+            if (config.friends.mode == null) config.friends.mode = Mode.STATIC;
+            if (config.others.mode == null) config.others.mode = Mode.STATIC;
             return config;
         } catch (IOException | RuntimeException error) {
             EvoHitbox.LOGGER.warn("Не удалось прочитать {}, сохраняю копию .broken", path, error);

@@ -12,8 +12,14 @@
 (Linux/macOS: `./gradlew build`). Jar появится в `build/libs`.
 
 ## Установка
-В папку `mods`: evohitbox-1.0.1.jar, EvoPlus 3.3.5+, Fabric API, Fabric Language Kotlin
+В папку `mods`: evohitbox-1.1.0.jar, EvoPlus 3.3.5+, Fabric API, Fabric Language Kotlin
 (нужен самому EvoPlus). Fabric Loader 0.19.5+, Java 25.
+
+## Вкладки настроек
+- Главное: включение, вайт-лист, клавиша, подсветка себя
+- Вайт-лист: цвет, грани, неон, заливка для выбранных игроков
+- Обычные игроки: то же самое для всех остальных
+- Наведение: цвет и заливка, когда прицел на игроке
 
 ## Управление
 - Меню EvoPlus → Аддоны → EvoHitbox → Настройки

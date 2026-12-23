@@ -6,7 +6,7 @@ public final class Colors {
     private Colors() {}
 
     /** Цвет точки каркаса. t задаёт место на переливе, берётся по модулю 1. */
-    public static int at(Config config, Config.Entry entry, double t) {
+    public static int at(Config.Style config, Config.Entry entry, double t) {
         Config.Mode mode = entry != null && entry.mode != null ? entry.mode : config.mode;
         double time = System.currentTimeMillis() / 1000.0 * config.speed;
         double phase = t - time;

@@ -35,7 +35,7 @@ public final class EvoHitbox implements ClientModInitializer {
                             for (var player : level.players()) {
                                 reply(context.getSource(), player.getScoreboardName()
                                         + " / " + player.getName().getString()
-                                        + (Highlight.entryFor(player) != null ? " : подсвечен" : " : нет"));
+                                        + (Highlight.lookFor(player) != null ? " : подсвечен" : " : нет"));
                             }
                             return 1;
                         }))
@@ -58,6 +58,7 @@ public final class EvoHitbox implements ClientModInitializer {
         });
         // Окно открываем на следующем тике, когда чат уже закрылся.
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            Highlight.tick();
             if (menuRequested) {
                 menuRequested = false;
                 if (openMenu != null) openMenu.run();
