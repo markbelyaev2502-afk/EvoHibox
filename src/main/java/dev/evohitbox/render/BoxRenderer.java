@@ -1,20 +1,15 @@
 package dev.evohitbox.render;
 
 import dev.evohitbox.Config;
+import net.minecraft.client.Minecraft;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-public final class BoxRenderer {
-    private static final int SEGMENTS = 8;
-    /** Пары углов: бит 0 = X, бит 1 = Y, бит 2 = Z */
-    private static final int[][] EDGES = {
-            {0, 1}, {2, 3}, {4, 5}, {6, 7},
-            {0, 2}, {1, 3}, {4, 6}, {5, 7},
-            {0, 4}, {1, 5}, {2, 6}, {3, 7}
-    };
+import java.util.List;
 
+public final class BoxRenderer {
     private BoxRenderer() {}
 
     public static void draw(AABB source, Highlight.Look look) {
@@ -30,29 +25,53 @@ public final class BoxRenderer {
             Gizmos.cuboid(source, GizmoStyle.fill(Colors.alpha(base, opacity / 100.0)));
         }
 
+        // Вдали разницы не видно, а линии стоят FPS.
+        var player = Minecraft.getInstance().player;
+        boolean far = player != null && player.getEyePosition().distanceToSqr(box.getCenter()) > 24 * 24;
+        int quality = far ? 1 : Math.max(1, Math.min(4, config.quality));
+        // Одноцветной грани дробление не нужно.
+        boolean flat = look.hovered()
+                || (look.entry() != null && look.entry().mode != null ? look.entry().mode : style.mode) == Config.Mode.STATIC;
+        int segments = flat ? 1 : 8 * quality;
+
         float width = (float) style.width;
+        List<double[][]> paths = Shape.paths(
+                new double[]{box.minX, box.minY, box.minZ},
+                new double[]{box.maxX, box.maxY, box.maxZ},
+                config.rounding, segments);
+        // Каждый следующий слой чуть ближе к глазу: слои не спорят за глубину и не мерцают.
+        Vec3 eye = player == null || box.contains(player.getEyePosition()) ? null : player.getEyePosition();
+        int layer = 0;
         if (style.neon) {
-            pass(box, look, width * 3.5f, 0.14 * style.glow, 0);
-            pass(box, look, width * 2.0f, 0.34 * style.glow, 0);
-            pass(box, look, width, 1.0, 0.35);
-        } else {
-            pass(box, look, width, 1.0, 0);
+            int layers = 2 * quality;
+            double total = Math.min(0.9, 0.45 * style.glow);
+            double opacity = 1 - Math.pow(1 - total, 1.0 / layers);
+            for (int i = layers; i >= 1; i--) {
+                pass(paths, box, look, eye, layer++, width * (1 + 2.5f * i / layers), opacity, 0);
+            }
         }
+        double whiten = style.neon ? 0.35 : 0;
+        // Полупрозрачная кайма смягчает зубчатый край линии.
+        pass(paths, box, look, eye, layer++, width + 1.5f, 0.35, whiten);
+        pass(paths, box, look, eye, layer, width, 1.0, whiten);
     }
 
-    private static void pass(AABB box, Highlight.Look look, float width, double opacity, double whiten) {
-        for (int[] edge : EDGES) {
-            Vec3 from = corner(box, edge[0]);
-            Vec3 to = corner(box, edge[1]);
-            Vec3 previous = from;
-            for (int i = 1; i <= SEGMENTS; i++) {
-                Vec3 next = from.lerp(to, (double) i / SEGMENTS);
+    private static void pass(List<double[][]> paths, AABB box, Highlight.Look look, Vec3 eye, int layer,
+                             float width, double opacity, double whiten) {
+        double pull = 0.0004 * (layer + 1);
+        for (double[][] path : paths) {
+            for (int i = 1; i < path.length; i++) {
+                Vec3 from = new Vec3(path[i - 1][0], path[i - 1][1], path[i - 1][2]);
+                Vec3 to = new Vec3(path[i][0], path[i][1], path[i][2]);
                 int color = look.hovered()
                         ? Config.get().hoverColor
-                        : Colors.at(look.style(), look.entry(), position(box, previous.lerp(next, 0.5)));
+                        : Colors.at(look.style(), look.entry(), position(box, from.lerp(to, 0.5)));
                 if (whiten > 0) color = Colors.mix(color, color & 0xFF000000 | 0xFFFFFF, whiten);
-                Gizmos.line(previous, next, Colors.alpha(color, opacity), width);
-                previous = next;
+                if (eye != null) {
+                    from = from.lerp(eye, pull);
+                    to = to.lerp(eye, pull);
+                }
+                Gizmos.line(from, to, Colors.alpha(color, opacity), width);
             }
         }
     }
@@ -63,12 +82,5 @@ public final class BoxRenderer {
         double dz = point.z - (box.minZ + box.maxZ) / 2;
         double around = Math.atan2(dz, dx) / (Math.PI * 2);
         return around + (point.y - box.minY) / (box.maxY - box.minY) * 0.5;
-    }
-
-    private static Vec3 corner(AABB box, int bits) {
-        return new Vec3(
-                (bits & 1) == 0 ? box.minX : box.maxX,
-                (bits & 2) == 0 ? box.minY : box.maxY,
-                (bits & 4) == 0 ? box.minZ : box.maxZ);
     }
 }

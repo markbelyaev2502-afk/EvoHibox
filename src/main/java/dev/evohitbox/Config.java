@@ -43,6 +43,10 @@ public final class Config {
 
     public boolean enabled = true;
     public boolean highlightSelf = true;
+    /** 1: как раньше, 4: в четыре раза плавнее. */
+    public int quality = 4;
+    /** Скругление углов каркаса, проценты. */
+    public int rounding = 60;
     public Style friends = new Style();
     /** Обычные игроки: выключено значит ванильный хитбокс. */
     public boolean changeOthers = false;

@@ -12,7 +12,7 @@
 (Linux/macOS: `./gradlew build`). Jar появится в `build/libs`.
 
 ## Установка
-В папку `mods`: evohitbox-1.1.0.jar, EvoPlus 3.3.5+, Fabric API, Fabric Language Kotlin
+В папку `mods`: evohitbox-1.3.0.jar, EvoPlus 3.3.5+, Fabric API, Fabric Language Kotlin
 (нужен самому EvoPlus). Fabric Loader 0.19.5+, Java 25.
 
 ## Вкладки настроек

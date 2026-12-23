@@ -2,11 +2,13 @@ package dev.evohitbox.evoplus;
 
 import dev.evohitbox.Config;
 import dev.evohitbox.render.Colors;
+import dev.evohitbox.render.Shape;
 import ru.dargen.evoplus.api.render.RenderContext;
 import ru.dargen.evoplus.api.render.WidgetRenderer;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 
 /** Вращающаяся 3D-модель хитбокса. */
 final class Preview implements WidgetRenderer {
@@ -30,37 +32,54 @@ final class Preview implements WidgetRenderer {
         Config config = Config.get();
         double angle = (System.currentTimeMillis() % 8000) / 8000.0 * Math.PI * 2;
         double tilt = Math.toRadians(18);
-        double[][] points = new double[8][];
+        int quality = Math.max(1, Math.min(4, config.quality));
+        // Пропорции игрока: 0.6 x 1.8 x 0.6
+        double[] min = {-0.3, -0.9, -0.3};
+        double[] max = {0.3, 0.9, 0.3};
+
+        List<double[][]> segments = new ArrayList<>();
+        for (double[][] path : Shape.paths(min, max, config.rounding, 6 * quality)) {
+            for (int i = 1; i < path.length; i++) {
+                double[] from = project(context, path[i - 1], angle, tilt);
+                double[] to = project(context, path[i], angle, tilt);
+                double shade = Math.atan2(path[i][2], path[i][0]) / (Math.PI * 2) + (path[i][1] + 0.9) / 3.6;
+                segments.add(new double[][]{from, to, {shade}});
+            }
+        }
+        // Дальние отрезки первыми, чтобы заливка легла поверх них.
+        segments.sort(Comparator.comparingDouble((double[][] s) -> -(s[0][2] + s[1][2])));
+
+        double[][] corners = new double[8][];
         for (int i = 0; i < 8; i++) {
-            // Пропорции игрока: 0.6 x 1.8 x 0.6
-            double x = (i & 1) == 0 ? -0.3 : 0.3;
-            double y = (i & 2) == 0 ? -0.9 : 0.9;
-            double z = (i & 4) == 0 ? -0.3 : 0.3;
-            double rx = x * Math.cos(angle) - z * Math.sin(angle);
-            double rz = x * Math.sin(angle) + z * Math.cos(angle);
-            double ry = y * Math.cos(tilt) - rz * Math.sin(tilt);
-            double depth = y * Math.sin(tilt) + rz * Math.cos(tilt);
-            double scale = context.getHeight() * 0.43 * (5 / (5 + depth));
-            points[i] = new double[]{context.getWidth() / 2 + rx * scale, context.getHeight() / 2 - ry * scale, depth};
+            double[] corner = {(i & 1) == 0 ? min[0] : max[0], (i & 2) == 0 ? min[1] : max[1], (i & 4) == 0 ? min[2] : max[2]};
+            corners[i] = project(context, corner, angle, tilt);
         }
 
-        int[][] sorted = EDGES.clone();
-        // Дальние рёбра первыми, чтобы заливка легла поверх них.
-        Arrays.sort(sorted, Comparator.comparingDouble((int[] e) -> -(points[e[0]][2] + points[e[1]][2])));
-        for (int i = 0; i < 6; i++) edge(context, points, sorted[i]);
+        int half = segments.size() / 2;
+        for (int i = 0; i < half; i++) segment(context, segments.get(i), quality);
         boolean fill = hovered ? config.hoverFill : style.fill;
         if (fill) {
             int base = hovered ? config.hoverColor : Colors.at(style, null, 0);
             int opacity = hovered ? config.hoverFillOpacity : style.fillOpacity;
-            silhouette(context, points, Colors.alpha(base, opacity / 100.0));
+            silhouette(context, corners, Colors.alpha(base, opacity / 100.0));
         }
-        for (int i = 6; i < 12; i++) edge(context, points, sorted[i]);
+        for (int i = half; i < segments.size(); i++) segment(context, segments.get(i), quality);
+    }
+
+    /** Возвращает {x на экране, y на экране, глубина}. */
+    private static double[] project(RenderContext context, double[] p, double angle, double tilt) {
+        double rx = p[0] * Math.cos(angle) - p[2] * Math.sin(angle);
+        double rz = p[0] * Math.sin(angle) + p[2] * Math.cos(angle);
+        double ry = p[1] * Math.cos(tilt) - rz * Math.sin(tilt);
+        double depth = p[1] * Math.sin(tilt) + rz * Math.cos(tilt);
+        double scale = context.getHeight() * 0.43 * (5 / (5 + depth));
+        return new double[]{context.getWidth() / 2 + rx * scale, context.getHeight() / 2 - ry * scale, depth};
     }
 
     /** Заливает силуэт коробки горизонтальными полосками. */
     private static void silhouette(RenderContext context, double[][] points, int color) {
-        for (int y = 0; y < context.getHeight(); y++) {
-            double middle = y + 0.5;
+        for (double y = 0; y < context.getHeight(); y += 0.5) {
+            double middle = y + 0.25;
             double left = Double.MAX_VALUE;
             double right = -Double.MAX_VALUE;
             for (int[] e : EDGES) {
@@ -71,29 +90,30 @@ final class Preview implements WidgetRenderer {
                 left = Math.min(left, x);
                 right = Math.max(right, x);
             }
-            if (right > left) context.rect(left, y, right - left, 1, color);
+            if (right > left) context.rect(left, y, right - left, 0.5, color);
         }
     }
 
-    private void edge(RenderContext context, double[][] points, int[] e) {
-        double[] a = points[e[0]];
-        double[] b = points[e[1]];
+    private void segment(RenderContext context, double[][] s, int quality) {
+        double[] a = s[0];
+        double[] b = s[1];
         double width = style.width / 2.5;
-        double step = Math.hypot(b[0] - a[0], b[1] - a[1]) / 6;
+        double length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        int color = hovered ? Config.get().hoverColor : Colors.at(style, null, s[2][0]);
         context.push();
         context.translate(a[0], a[1]);
         context.rotate(Math.toDegrees(Math.atan2(b[1] - a[1], b[0] - a[0])));
-        for (int i = 0; i < 6; i++) {
-            int color = hovered
-                    ? Config.get().hoverColor
-                    : Colors.at(style, null, (e[0] + (e[1] - e[0]) * i / 6.0) / 8);
-            if (style.neon) {
-                double halo = width * 3;
-                context.rect(i * step, -halo / 2, step, halo, Colors.alpha(color, 0.25 * style.glow));
-                color = Colors.mix(color, color & 0xFF000000 | 0xFFFFFF, 0.35);
+        if (style.neon) {
+            int layers = 2 * quality;
+            double opacity = 1 - Math.pow(1 - Math.min(0.9, 0.3 * style.glow), 1.0 / layers);
+            for (int layer = layers; layer >= 1; layer--) {
+                double halo = width * (1 + 2.5 * layer / layers);
+                context.rect(0, -halo / 2, length, halo, Colors.alpha(color, opacity));
             }
-            context.rect(i * step, -width / 2, step, width, color);
+            color = Colors.mix(color, color & 0xFF000000 | 0xFFFFFF, 0.35);
         }
+        context.rect(0, -(width + 0.6) / 2, length, width + 0.6, Colors.alpha(color, 0.35));
+        context.rect(0, -width / 2, length, width, color);
         context.pop();
     }
 }

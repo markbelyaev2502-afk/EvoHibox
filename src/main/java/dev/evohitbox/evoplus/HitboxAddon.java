@@ -30,6 +30,13 @@ public final class HitboxAddon implements EvoPlusAddon {
                 .description("Стилем вайт-листа; смотрите от третьего лица (F5)")
                 .bind(() -> config.highlightSelf, v -> config.highlightSelf = v);
 
+        main.intSlider("quality", "Качество отрисовки", 4, 1, 4)
+                .description("Плавность перелива и неона. Если падает FPS, уменьшите")
+                .bind(() -> config.quality, v -> config.quality = v);
+
+        main.intSlider("rounding", "Скругление углов, %", 60, 0, 100, 10)
+                .bind(() -> config.rounding, v -> config.rounding = v);
+
         SettingCategory friends = settings.category("friends", "Вайт-лист");
         preview(friends, config.friends, false);
         style(friends, config.friends);
