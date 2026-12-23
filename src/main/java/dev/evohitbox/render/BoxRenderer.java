@@ -10,6 +10,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 public final class BoxRenderer {
+    /** До этого расстояния в блоках толщина равна заданной в настройках. */
+    private static final double FULL_WIDTH_DISTANCE = 5;
     private BoxRenderer() {}
 
     public static void draw(AABB source, Highlight.Look look) {
@@ -34,7 +36,10 @@ public final class BoxRenderer {
                 || (look.entry() != null && look.entry().mode != null ? look.entry().mode : style.mode) == Config.Mode.STATIC;
         int segments = flat ? 1 : 8 * quality;
 
-        float width = (float) style.width;
+        // Толщина линий задана в пикселях экрана, поэтому вдали уменьшаем её вместе с коробкой.
+        double distance = player == null ? 0 : Math.sqrt(player.getEyePosition().distanceToSqr(box.getCenter()));
+        float scale = (float) Math.min(1.0, FULL_WIDTH_DISTANCE / Math.max(distance, 0.001));
+        float width = Math.max(1f, (float) style.width * scale);
         List<double[][]> paths = Shape.paths(
                 new double[]{box.minX, box.minY, box.minZ},
                 new double[]{box.maxX, box.maxY, box.maxZ},
@@ -52,7 +57,7 @@ public final class BoxRenderer {
         }
         double whiten = style.neon ? 0.35 : 0;
         // Полупрозрачная кайма смягчает зубчатый край линии.
-        pass(paths, box, look, eye, layer++, width + 1.5f, 0.35, whiten);
+        pass(paths, box, look, eye, layer++, width + 1.5f * scale, 0.35, whiten);
         pass(paths, box, look, eye, layer, width, 1.0, whiten);
     }
 
