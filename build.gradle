@@ -1,0 +1,27 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = project.mod_version
+group = 'dev.evohitbox'
+base { archivesName = 'evohitbox' }
+
+repositories {
+    maven { url = 'https://jitpack.io'; content { includeGroup 'com.github.evo-plus' } }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    // Реализацию API в игре отдаёт сам EvoPlus.
+    compileOnly "com.github.evo-plus:evo-plus-api:${project.evo_plus_api_version}"
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
