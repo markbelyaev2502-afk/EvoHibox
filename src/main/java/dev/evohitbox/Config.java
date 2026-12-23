@@ -24,6 +24,8 @@ public final class Config {
     }
 
     public boolean enabled = true;
+    public boolean highlightSelf = true;
+    public boolean highlightAll = false;
     public Mode mode = Mode.STATIC;
     public int color1 = 0xFF00E5FF;
     public int color2 = 0xFFB000FF;

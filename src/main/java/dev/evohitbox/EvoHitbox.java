@@ -1,6 +1,8 @@
 package dev.evohitbox;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import dev.evohitbox.render.Highlight;
+import net.minecraft.client.Minecraft;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -27,6 +29,16 @@ public final class EvoHitbox implements ClientModInitializer {
                             menuRequested = true;
                             return 1;
                         })
+                        .then(ClientCommands.literal("check").executes(context -> {
+                            var level = Minecraft.getInstance().level;
+                            if (level == null) return 0;
+                            for (var player : level.players()) {
+                                reply(context.getSource(), player.getScoreboardName()
+                                        + " / " + player.getName().getString()
+                                        + (Highlight.entryFor(player) != null ? " : подсвечен" : " : нет"));
+                            }
+                            return 1;
+                        }))
                         .then(ClientCommands.literal("add")
                                 .then(ClientCommands.argument("nick", StringArgumentType.word()).executes(context -> {
                                     String nick = StringArgumentType.getString(context, "nick");

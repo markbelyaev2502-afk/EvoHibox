@@ -24,6 +24,12 @@ public final class HitboxAddon implements EvoPlusAddon {
         general.toggle("enabled", "Подсветка включена", true)
                 .description("Видна при включённых хитбоксах (F3+B)")
                 .bind(() -> config.enabled, v -> config.enabled = v);
+        general.toggle("self", "Подсвечивать меня", true)
+                .description("Свой хитбокс виден от третьего лица (F5)")
+                .bind(() -> config.highlightSelf, v -> config.highlightSelf = v);
+        general.toggle("all", "Подсвечивать всех игроков", false)
+                .description("Выключено: только вы и вайт-лист")
+                .bind(() -> config.highlightAll, v -> config.highlightAll = v);
         general.button("players", "Вайт-лист игроков", "Открыть", list::open);
         general.key("look", "Добавить/убрать игрока под прицелом", KeyBind.keyboard(GLFW.GLFW_KEY_H))
                 .onPress(list::toggleLookedAt);
