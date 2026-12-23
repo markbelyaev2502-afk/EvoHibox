@@ -12,13 +12,6 @@ import java.util.List;
 
 /** Вращающаяся 3D-модель хитбокса. */
 final class Preview implements WidgetRenderer {
-    /** Пары углов: бит 0 = X, бит 1 = Y, бит 2 = Z */
-    private static final int[][] EDGES = {
-            {0, 1}, {2, 3}, {4, 5}, {6, 7},
-            {0, 2}, {1, 3}, {4, 6}, {5, 7},
-            {0, 4}, {1, 5}, {2, 6}, {3, 7}
-    };
-
     private final Config.Style style;
     private final boolean hovered;
 
@@ -49,19 +42,13 @@ final class Preview implements WidgetRenderer {
         // Дальние отрезки первыми, чтобы заливка легла поверх них.
         segments.sort(Comparator.comparingDouble((double[][] s) -> -(s[0][2] + s[1][2])));
 
-        double[][] corners = new double[8][];
-        for (int i = 0; i < 8; i++) {
-            double[] corner = {(i & 1) == 0 ? min[0] : max[0], (i & 2) == 0 ? min[1] : max[1], (i & 4) == 0 ? min[2] : max[2]};
-            corners[i] = project(context, corner, angle, tilt);
-        }
-
         int half = segments.size() / 2;
         for (int i = 0; i < half; i++) segment(context, segments.get(i), quality);
         boolean fill = hovered ? config.hoverFill : style.fill;
         if (fill) {
             int base = hovered ? config.hoverColor : Colors.at(style, null, 0);
             int opacity = hovered ? config.hoverFillOpacity : style.fillOpacity;
-            silhouette(context, corners, Colors.alpha(base, opacity / 100.0));
+            silhouette(context, segments, Colors.alpha(base, opacity / 100.0));
         }
         for (int i = half; i < segments.size(); i++) segment(context, segments.get(i), quality);
     }
@@ -77,14 +64,14 @@ final class Preview implements WidgetRenderer {
     }
 
     /** Заливает силуэт коробки горизонтальными полосками. */
-    private static void silhouette(RenderContext context, double[][] points, int color) {
+    private static void silhouette(RenderContext context, List<double[][]> segments, int color) {
         for (double y = 0; y < context.getHeight(); y += 0.5) {
             double middle = y + 0.25;
             double left = Double.MAX_VALUE;
             double right = -Double.MAX_VALUE;
-            for (int[] e : EDGES) {
-                double[] a = points[e[0]];
-                double[] b = points[e[1]];
+            for (double[][] s : segments) {
+                double[] a = s[0];
+                double[] b = s[1];
                 if (a[1] == b[1] || middle < Math.min(a[1], b[1]) || middle > Math.max(a[1], b[1])) continue;
                 double x = a[0] + (b[0] - a[0]) * (middle - a[1]) / (b[1] - a[1]);
                 left = Math.min(left, x);

@@ -24,7 +24,13 @@ public final class BoxRenderer {
         if (fill) {
             int base = look.hovered() ? config.hoverColor : Colors.at(style, look.entry(), 0);
             int opacity = look.hovered() ? config.hoverFillOpacity : style.fillOpacity;
-            Gizmos.cuboid(source, GizmoStyle.fill(Colors.alpha(base, opacity / 100.0)));
+            GizmoStyle paint = GizmoStyle.fill(Colors.alpha(base, opacity / 100.0));
+            for (double[][] quad : Shape.surface(
+                    new double[]{box.minX, box.minY, box.minZ},
+                    new double[]{box.maxX, box.maxY, box.maxZ},
+                    config.rounding)) {
+                Gizmos.rect(vector(quad[0]), vector(quad[1]), vector(quad[2]), vector(quad[3]), paint);
+            }
         }
 
         // Вдали разницы не видно, а линии стоят FPS.
@@ -59,6 +65,10 @@ public final class BoxRenderer {
         // Полупрозрачная кайма смягчает зубчатый край линии.
         pass(paths, box, look, eye, layer++, width + 1.5f * scale, 0.35, whiten);
         pass(paths, box, look, eye, layer, width, 1.0, whiten);
+    }
+
+    private static Vec3 vector(double[] p) {
+        return new Vec3(p[0], p[1], p[2]);
     }
 
     private static void pass(List<double[][]> paths, AABB box, Highlight.Look look, Vec3 eye, int layer,
